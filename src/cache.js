@@ -28,7 +28,9 @@ export const cache = {
           memSet(key, v, 300);
           return v;
         }
-      } catch {}
+      } catch (e) {
+        logBackendError("get", e);
+      }
     }
     return null;
   },
@@ -37,10 +39,19 @@ export const cache = {
     if (backend) {
       try {
         await backend.set(key, v, ttl);
-      } catch {}
+      } catch (e) {
+        logBackendError("set", e);
+      }
     }
   },
 };
+
+let lastLog = 0;
+function logBackendError(op, e) {
+  if (Date.now() - lastLog < 60000) return; // at most once a minute
+  lastLog = Date.now();
+  console.error(`[cache] backend ${op} failed:`, e && e.message);
+}
 
 function memSet(key, v, ttl) {
   mem.delete(key);
@@ -48,10 +59,11 @@ function memSet(key, v, ttl) {
   while (mem.size > MAX_ENTRIES) mem.delete(mem.keys().next().value);
 }
 
-// Cloudflare Workers backend using the free, unlimited Cache API.
-export function cloudflareCacheBackend() {
+// Cloudflare Workers backend using the free, unlimited Cache API. Keys live
+// under the Worker's own origin (a made-up host is not stored by Cloudflare).
+export function cloudflareCacheBackend(origin) {
   const c = caches.default;
-  const url = (key) => "https://cache.internal/" + encodeURIComponent(key);
+  const url = (key) => `${origin}/__cache/${encodeURIComponent(key)}`;
   return {
     async get(key) {
       const r = await c.match(url(key));

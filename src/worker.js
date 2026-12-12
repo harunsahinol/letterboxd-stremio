@@ -19,7 +19,7 @@ let stats; // created once per isolate
 
 export default {
   async fetch(request, env, ctx) {
-    setCacheBackend(cloudflareCacheBackend());
+    setCacheBackend(cloudflareCacheBackend(new URL(request.url).origin));
     if (stats === undefined) stats = d1Stats(env);
     const later = (p) => ctx.waitUntil(Promise.resolve(p).catch((e) => console.error("[worker]", e && e.message)));
 
