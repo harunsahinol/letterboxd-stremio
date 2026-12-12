@@ -25,3 +25,18 @@ crons = ["10 0 * * *"]
 # binding = "STATS_DB"
 # database_name = "letterboxd-stats"
 # database_id = "<paste the id from step 1>"
+
+# The public instance (letterboxd.harunsahinol.com), deployed by Cloudflare
+# Workers Builds with `npx wrangler deploy --env production`. Forks: ignore
+# this block and use plain `npx wrangler deploy`.
+[env.production]
+name = "letterboxd-stremio"
+routes = [{ pattern = "letterboxd.harunsahinol.com", custom_domain = true }]
+
+[env.production.cache]
+enabled = true
+
+[[env.production.d1_databases]]
+binding = "STATS_DB"
+database_name = "letterboxd-stats"
+database_id = "8a628934-a1ed-489c-ac34-d16a8040181b"
