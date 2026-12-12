@@ -72,7 +72,7 @@ It's free and takes about a minute.
 
   Then open <http://localhost:7001/configure>. (Port 7000 is skipped because macOS AirPlay uses it.)
 - **Docker / Render / Koyeb / Railway** — start command `npm start`, or use the [`Dockerfile`](Dockerfile). Render's free plan sleeps after 15 minutes idle.
-- **Cloudflare Workers** *(experimental)* — `npx wrangler deploy`. The free plan's subrequest limit means big lists fill in more slowly.
+- **Cloudflare Workers** — `npx wrangler deploy` (everything is in [`wrangler.toml`](wrangler.toml)). Workers Caching serves repeat requests without running the Worker. Give it a custom domain (Workers → Settings → Domains & Routes): on a `*.workers.dev` address the shared Letterboxd-data cache is a no-op. The free plan allows 50 subrequests per request, so big lists fill in over a few refreshes. Optional anonymous stats: see the D1 notes in `wrangler.toml`.
 
 Smoke test against live Letterboxd:
 
@@ -95,19 +95,19 @@ Stremio ──► /<settings>/catalog/movie/lbxd-watchlist-<user>.json
            /<settings>/catalog/movie/lbxd-diary-<user>.json
            /<settings>/catalog/movie/lbxd-list-<user>~<slug>.json
                 │
-                ├─ letterboxd.com/<user>/watchlist/page/N/    every page, cached 15 min
-                ├─ letterboxd.com/<user>/list/<slug>/page/N/  every page, cached 15 min
-                ├─ letterboxd.com/<user>/rss/                 diary (last 50), cached 15 min
+                ├─ letterboxd.com/<user>/watchlist/page/N/    every page, cached 1 h
+                ├─ letterboxd.com/<user>/list/<slug>/page/N/  every page, cached 1 h
+                ├─ letterboxd.com/<user>/rss/                 diary (last 50), cached 1 h
                 ├─ letterboxd.com/film/<slug>/                IMDb ID, poster, rating, genres — 30 days
                 └─ letterboxd.com/<me>/film/<slug>/           200 = watched, 404 = not
 ```
 
 - **Stateless.** Settings are base64url JSON in the install URL, so the server stores nothing and one free instance serves everyone.
 - **Gradual resolution.** Each request resolves film pages within a budget and deadline (Netlify's free plan stops functions at 10 s). Unresolved films are returned as `lbxd:<slug>`; the addon's `meta` endpoint resolves them on open and hands the IMDb ID to stream addons via `defaultVideoId`. Upcoming pages are warmed in the background.
-- **Hide watched.** Letterboxd blocks bots from paging a user's full `/films/` grid, so the watched set is seeded from `/films/` page 1 plus the diary RSS, then checked per film. "Watched" is cached 30 days, "not watched" 6 hours. Known matches are removed before paging so `skip` stays consistent.
+- **Hide watched.** Letterboxd blocks bots from paging a user's full `/films/` grid, so the watched set is seeded from `/films/` page 1 plus the diary RSS, then checked per film. "Watched" is cached 30 days, "not watched" 24 hours. Known matches are removed before paging so `skip` stays consistent.
 - **Genre filter.** Genres are parsed from the film page already fetched for the IMDb ID. Films known to be in another genre are dropped before paging; unknown ones are checked within the request budget.
 - **Local sorting.** Letterboxd's sorted URLs (`/by/release/`…) are blocked for bots, so lists are fetched once and sorted inside the addon.
-- **Caching.** In-memory LRU plus Netlify's durable CDN cache. Film data is shared across all users, so popular films are almost never fetched twice.
+- **Caching.** In-memory LRU plus the host's CDN (Netlify's durable cache, or Workers Caching + the Cache API on Cloudflare). Catalogs are cached 1 h, manifests 1 day, film data 30 days, and "not found" answers too, since some apps ask every addon about every id. Film data is shared across all users, so popular films are almost never fetched twice.
 
 | File | Purpose |
 |---|---|
@@ -119,7 +119,7 @@ Stremio ──► /<settings>/catalog/movie/lbxd-watchlist-<user>.json
 | [`netlify/functions/addon.js`](netlify/functions/addon.js) | Netlify adapter |
 | [`src/stats.js`](src/stats.js), [`netlify/stats-store.js`](netlify/stats-store.js) | Anonymous daily totals and the `/stats` page. Off unless `STATS_SECRET` is set, so your own copy counts nothing by default. |
 | [`src/server.js`](src/server.js) | Plain Node server |
-| [`src/worker.js`](src/worker.js) | Cloudflare Workers adapter |
+| [`src/worker.js`](src/worker.js), [`src/stats-d1.js`](src/stats-d1.js) | Cloudflare Workers adapter and its D1 stats store |
 
 </details>
 

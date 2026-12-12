@@ -5,3 +5,14 @@
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
+
+# Move to Cloudflare Workers: once the Worker is live, uncomment this so old
+# install links (letterboxd-stremio.netlify.app/...) are sent there by
+# Netlify's edge without running a function. Replace the target with your
+# Worker's address. (Redirects still count as web requests, but cost far less
+# than function runs.)
+# [[redirects]]
+#   from = "/*"
+#   to = "https://YOUR-WORKER-ADDRESS/:splat"
+#   status = 301
+#   force = true

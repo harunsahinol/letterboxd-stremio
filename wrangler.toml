@@ -1,3 +1,27 @@
 name = "letterboxd-stremio"
 main = "src/worker.js"
-compatibility_date = "2025-06-01"
+compatibility_date = "2026-12-01"
+
+# Workers Caching: Cloudflare serves repeat requests from its cache, following
+# the addon's Cache-Control headers, without running the Worker (needs
+# Wrangler 4.69+). Cache hits still count as requests, but use no CPU time.
+[cache]
+enabled = true
+
+# Logs in the Cloudflare dashboard (Workers > letterboxd-stremio > Logs).
+[observability]
+enabled = true
+
+# Rolls the anonymous usage counts into daily totals, shortly after midnight UTC.
+# Does nothing unless the stats database below is set up.
+[triggers]
+crons = ["10 0 * * *"]
+
+# Optional: anonymous usage stats and the public /stats page (off by default).
+#   1. npx wrangler d1 create letterboxd-stats     -> copy the database_id below
+#   2. npx wrangler secret put STATS_SECRET         -> any random string, 16+ chars
+#   3. uncomment the block and deploy again
+# [[d1_databases]]
+# binding = "STATS_DB"
+# database_name = "letterboxd-stats"
+# database_id = "<paste the id from step 1>"

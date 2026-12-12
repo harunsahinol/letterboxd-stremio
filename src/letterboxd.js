@@ -8,7 +8,7 @@ const BASE = "https://letterboxd.com";
 const UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36";
 
-const WATCHLIST_TTL = 15 * 60; // seconds
+const WATCHLIST_TTL = 60 * 60; // seconds; watchlists, lists and diaries
 const FILM_TTL = 30 * 24 * 60 * 60; // film -> IMDb mapping practically never changes
 const MAX_PAGES = 60; // 60 * 28 = 1680 films, safety cap
 
@@ -163,9 +163,9 @@ export async function getDiary(username) {
 //  1. a cheap seed: /<user>/films/ page 1 + the diary RSS (most recent films)
 //  2. per-film checks: /<user>/film/<slug>/ is 200 if watched, 404 if not.
 
-const WATCHED_SEED_TTL = 30 * 60;
+const WATCHED_SEED_TTL = 2 * 60 * 60;
 const WATCHED_YES_TTL = 30 * 24 * 60 * 60; // watched never "un-happens"
-const WATCHED_NO_TTL = 6 * 60 * 60;
+const WATCHED_NO_TTL = 24 * 60 * 60;
 
 export async function getWatchedSeed(username) {
   const user = username.toLowerCase();

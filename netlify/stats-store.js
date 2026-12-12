@@ -11,7 +11,7 @@
 // into totals and deletes that day's seen/ and view/ keys.
 
 import { getStore } from "@netlify/blobs";
-import { summarizeDay } from "../src/stats.js";
+import { summarizeDay, dailyHash } from "../src/stats.js";
 
 const SECRET = process.env.STATS_SECRET || "";
 export const statsEnabled = SECRET.length >= 16;
@@ -19,15 +19,7 @@ export const statsEnabled = SECRET.length >= 16;
 const store = () => getStore("usage");
 const dayOf = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
 
-// Keyed with a per-day key, so the same install gets a different hash every
-// day and can't be followed across days, and hashes can't be checked against
-// a guessed install link without the secret.
-async function dailyHash(day, value) {
-  const enc = new TextEncoder();
-  const key = await crypto.subtle.importKey("raw", enc.encode(`${SECRET}:${day}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(value)));
-  return [...sig.slice(0, 12)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
+const hash = (day, value) => dailyHash(SECRET, day, value);
 
 // Installs this function instance already recorded today (saves Blob writes).
 let seenDay = null;
@@ -41,7 +33,7 @@ export async function track(ev) {
       seenDay = day;
       seenSet = new Set();
     }
-    const h = await dailyHash(day, ev.key);
+    const h = await hash(day, ev.key);
     if (seenSet.has(h)) return;
     seenSet.add(h);
     if (seenSet.size > 50000) seenSet.clear();

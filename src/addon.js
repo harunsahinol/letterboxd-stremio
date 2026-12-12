@@ -478,11 +478,11 @@ export async function handle(request, options = {}) {
     if (path === "/configure" || (m = path.match(/^\/([^/]+)\/configure$/))) {
       const cfg = m ? decodeConfig(m[1]) : null;
       return new Response(configurePage(url.origin, cfg), {
-        headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" },
+        headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=3600" },
       });
     }
 
-    if (path === "/manifest.json") return json(manifest(null), 3600);
+    if (path === "/manifest.json") return json(manifest(null), 86400);
 
     // Anonymous usage stats. Only active when the host passes `track`/`stats`
     // (see netlify/stats-store.js); otherwise these are no-ops.
@@ -525,23 +525,27 @@ export async function handle(request, options = {}) {
 
     const [, cfgStr, rest] = path.match(/^\/([^/]+)(\/.*)$/) || [];
     const cfg = cfgStr ? decodeConfig(cfgStr) : null;
-    if (!cfg) return json({ error: "invalid config" }, 0, 404);
+    // Negative answers are cached too: some apps (Nuvio, Streamlet...) ask every
+    // addon for every id, and an uncached 404 would run the addon each time.
+    if (!cfg) return json({ error: "invalid config" }, 86400, 404);
     if (opts.track && rest.startsWith("/catalog/")) opts.track({ type: "install", key: cfgStr, tag: installTag(cfg, opts.country) });
 
-    if (rest === "/manifest.json") return json(manifest(cfg), 3600);
+    if (rest === "/manifest.json") return json(manifest(cfg), 86400);
 
     if ((m = rest.match(/^\/catalog\/([^/]+)\/([^/]+?)(?:\/([^/]+))?\.json$/))) {
       const { metas, complete } = await catalog(cfg, decodeURIComponent(m[2]), parseExtra(m[3]), opts);
-      return json({ metas }, complete ? 900 : 20);
+      // Complete pages are cached for as long as the list itself (1 h); partial
+      // ones briefly, so a refresh picks up what the background warm-up filled in.
+      return json({ metas }, complete ? 3600 : 60);
     }
 
     if ((m = rest.match(/^\/meta\/([^/]+)\/([^/]+)\.json$/))) {
       const id = decodeURIComponent(m[2]);
-      if (!id.startsWith("lbxd:")) return json({ meta: null }, 0, 404);
-      return json(await meta(m[1], id, cfg.lang), 86400);
+      if (!id.startsWith("lbxd:")) return json({ meta: null }, 7 * 86400, 404);
+      return json(await meta(m[1], id, cfg.lang), 7 * 86400);
     }
 
-    return json({ error: "not found" }, 0, 404);
+    return json({ error: "not found" }, 86400, 404);
   } catch (e) {
     const status = e instanceof LetterboxdError && e.status === 404 ? 404 : 502;
     console.error("[addon]", e && e.message);

@@ -5,7 +5,8 @@
 //  - An install is recognised within one day by a keyed hash of its config
 //    that changes every day, so installs can't be followed from day to day.
 //  - Per-day hashes are deleted when the day is rolled up into totals.
-//  - Counting only runs where the host turns it on (see netlify/stats-store.js);
+//  - Counting only runs where the host turns it on (see netlify/stats-store.js
+//    and src/stats-d1.js);
 //    self-hosted copies count nothing by default.
 
 import { LANGS } from "./i18n.js";
@@ -24,6 +25,16 @@ export function installTag(cfg, country) {
     (cfg.me ? "m" : "");
   const cc = /^[A-Z]{2}$/.test(country || "") ? country : "XX";
   return `${lang}.${flags || "-"}.${cc}`;
+}
+
+// Keyed with a per-day key, so the same install gets a different hash every
+// day and can't be followed across days, and hashes can't be checked against
+// a guessed install link without the secret. Used by every stats store.
+export async function dailyHash(secret, day, value) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", enc.encode(`${secret}:${day}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(value)));
+  return [...sig.slice(0, 12)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 // Turns the tags seen on one day into that day's totals.
